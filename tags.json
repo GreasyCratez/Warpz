@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "warpz",
+  "kind": "effect",
+  "style": "glitch-performance",
+  "family": "Loop",
+  "tags": ["tape-stop", "reverse", "time-stretch", "pitch-shifter", "looper", "tempo-sync", "pedal-style", "circuit-bent"],
+  "clap": [
+    "audio-effect",
+    "pitch-shifter",
+    "delay",
+    "stereo"
+  ],
+  "vst3": "Fx|Pitch Shift"
+}

@@ -1,0 +1,46 @@
+{
+  "name": "Warpz",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Wrpz",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "WARPZ",
+  "knobs": [
+    {
+      "parameter": 1,
+      "label": "Speed"
+    },
+    {
+      "parameter": 2,
+      "label": "Time"
+    },
+    {
+      "parameter": 4,
+      "label": "Blend"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 3,
+      "label": "Pitch"
+    },
+    {
+      "parameter": 5,
+      "label": "Rand"
+    },
+    {
+      "parameter": 10,
+      "label": "Hold"
+    }
+  ],
+  "file32": "VST/warpz-arm32.so",
+  "file64": "VST/warpz-arm64.so",
+  "description": "A tape-style time warp: real-time tape stop, rewind and reverse, time stretch and pitch shift of what you play, with hold loops (record, overdub, next), randomised glitches and stutters, in the style of the Tensor pedal. Every control sits on the pedal's own MIDI CC values.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}
