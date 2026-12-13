@@ -9,7 +9,7 @@
 //
 // Signal flow: input -> live history + hold loop -> two-tap granular reader (speed, reverse, stretch, pitch) -> BLEND.
 //
-// Threads: built the MoodRing 0.1.3 way. Warpz never calls the host, never writes its own parameters and starts no
+// Threads: built the MoodRing 0.1.3 way. Warpz never calls the host (the one exception: after a preset pick, see gc_preset_report.h), never writes its own parameters and starts no
 // threads:
 //   * the LEDs are drawn by the skin straight from the HOLD and ON parameters;
 //   * prepare()/reset() can arrive on the UI thread while process() runs (host contract), so they only raise a flag
@@ -21,6 +21,7 @@
 // The pedal has no preset slots on its face (its 31 programs are MIDI only), so Warpz has none either.
 
 #include "mpc_plugin.h"
+#include "gc_preset_report.h"   // the MPC's knobs follow a preset pick
 #include "warp_engine.h"
 #include "warp_map.h"
 #include "warp_params.h"
@@ -200,7 +201,7 @@ private:
         i.name = "Warpz";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('W', 'r', 'p', 'z');   // == "uid" in plugin.json
-        i.version = 1000;
+        i.version = 1040;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
@@ -238,4 +239,4 @@ private:
     std::atomic<bool> resetPending_{ true };
 };
 
-MPC_PLUGIN_ENTRY(Warpz)
+GC_PLUGIN_ENTRY(Warpz)

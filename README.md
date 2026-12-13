@@ -9,7 +9,7 @@ Stereo in and out, mono-compatible.
 and External Plugin Support). It is an effect: it also runs on the **MPC Sample** as Knob FX (firmware 1.4.0 or later;
 MIDI Config > Dev Enhancements (Beta) > Custom Plug-In Support; install through the microSD card in SD Card Access mode).
 
-**Status:** 0.1.3 (2026-12-10): skin only: the status LEDs glow when on and stay dark when off, so a footswitch's state reads at a glance (`tools/led_glow.py`). Built and tested offline 2026-12-10 (validator 0 errors / 0 warnings, host_sim PASS, Q-Links unchanged), released on GitHub 2026-12-10; tested on the MPC Key 61 (MPC OS 3.10.1.12) on 2026-12-10.
+**Status:** 0.1.4 (2026-12-12): picking a preset now moves the on-screen knobs. Earlier, 0.1.3 (2026-12-10): skin only: the status LEDs glow when on and stay dark when off, so a footswitch's state reads at a glance (`tools/led_glow.py`). Built and tested offline 2026-12-10 (validator 0 errors / 0 warnings, host_sim PASS, Q-Links unchanged), released on GitHub 2026-12-10; tested on the MPC Key 61 (MPC OS 3.10.1.12) on 2026-12-10.
 
 **Earlier status:** 0.1.2 (skin only: new face, hardware and lettering) built and tested offline 2026-12-08; installed on the MPC Key 61 2026-12-08 (app restarted). Tests on the final build 2026-12-08: DSP tests, validator 0 errors / 0 warnings, native + arm32 + arm64, host_sim PASS (20 / 20).
 
@@ -102,6 +102,7 @@ MIT. Copyright (c) 2026 GreasyCratez. The Barlow fonts are OFL (`tools/fonts/`).
 
 ## Changes
 
+* **0.1.4** (2026-12-12): picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.1.3** (2026-12-10): The status LED now glows when the pedal is on and stays dark when it is off, so the
   footswitch's state reads at a glance on the MPC screen. Skin only: sound, parameters and Q-Links unchanged.
 * **0.1.2** (2026-12-09): First release: pedal face, MIDI chart page, hold loops, MPC tempo sync, BENT page, 18 programs.
