@@ -15,7 +15,7 @@ MIDI Config > Dev Enhancements (Beta) > Custom Plug-In Support; install through 
 
 ## Look
 
-The PEDAL page is the real pedal's face, upright: charcoal powder coat covered in shards of fine hatching, each at its own angle and spacing, which we twist around a point between the two footswitches (our spin: the lines bend like tape round a capstan, with a small wound reel there). Thin yellow hatching runs along the top ridge behind six matte black knobs (flat skirt, knurled cap, long white bar). Chrome mini toggles for HOLD (OVR / REC / NXT) and DIR (FWD / ALT / REV), frosted LEDs, M - L switches, a wide white WARPZ wordmark, two round chrome footswitches and our red script GreasyCratez with a crate mark. MIDI and the outboard box use the same materials, quieter. The M / L switches work: Momentary keys spring back when you let go (unverified on hardware).
+The PEDAL page is the real pedal's face, upright: charcoal powder coat covered in shards of fine hatching, each at its own angle and spacing, which we twist around a point between the two footswitches (our spin: the lines bend like tape round a capstan, with a small wound reel there). Thin yellow hatching runs along the top ridge behind six matte black knobs (flat skirt, knurled cap, long white bar). Chrome mini toggles for HOLD (OVR / REC / NXT) and DIR (FWD / ALT / REV), frosted LEDs, M - L switches, a wide white WARPZ wordmark, two round chrome footswitches and our Greasy.wtf logo in red. MIDI and the outboard box use the same materials, quieter. The M / L switches work: Momentary keys spring back when you let go (unverified on hardware).
 
 0.1.2: skin only; built and tested offline 2026-12-08.
 

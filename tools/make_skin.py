@@ -4,13 +4,13 @@
 The PEDAL page is the real pedal's face, upright and at its own proportions (reskin 2026-12-08, 0.1.2): a charcoal
 powder-coat box covered in facets of fine hatching, a band of yellow hatching behind the top knob row, six matte black
 knobs (a wide skirt, a ten-sided cap, a fat white pointer bar), two chrome mini toggles, two tiny M / L toggles, frosted
-LEDs, a wide white wordmark, two chrome footswitches and a red script signature. Everything solid is a height map lit
+LEDs, a wide white wordmark, two chrome footswitches and a red signature. Everything solid is a height map lit
 from the top left (the matte parts) or mapped through a chrome environment (the metal), supersampled 4x.
 
 Our spin: the hatching is ours and it WARPS. The facets are cut on a flat sheet (a random shatter), then the sheet is
 twisted around a point between the two footswitches, so every crease and every hatch line bends like tape pulled round
 a capstan; a small reel of wound tape sits on that point. The yellow facets along the top ridge are the leader tape.
-Our red script "GreasyCratez" with the crate stands where the maker's signature stands. No brand, logo, product name or
+Our Greasy.wtf logo in red stands where the maker's signature stands. No brand, logo, product name or
 artwork of the real pedal anywhere. The outboard box (ours: LEVEL, SPLICE, SYNC, HOLD STYLE and the notes) carries the
 far field of the same twisted sheet, much quieter.
 
@@ -51,7 +51,6 @@ import bent_spec   # noqa: E402
 FONT_SEMI = os.path.join(HERE, "fonts", "BarlowSemiCondensed-SemiBold.ttf")    # OFL (OFL.txt)
 FONT_MED = os.path.join(HERE, "fonts", "BarlowSemiCondensed-Medium.ttf")
 FONT_WORD = os.path.join(HERE, "fonts", "Montserrat-VF.ttf")                   # OFL (OFL-Montserrat.txt), the wordmark
-FONT_SCRIPT = os.path.join(HERE, "fonts", "SedgwickAve-Regular.ttf")           # OFL (OFL-SedgwickAve.txt), the signature
 
 # ------------------------------------------------------------------------------------------------------------------
 # Parameters: a mirror of src/warp_params.h (checked against build/params.json)
@@ -748,28 +747,30 @@ def value_slot(d, cx, top, w=VAL_W, h=VAL_H):
     d.line([(x0 + 6, top + h), (x1 - 7, top + h)], fill=(255, 255, 255, 46), width=1)
 
 
-def crate_glyph(d, cx, cy, s, fill, wd=2):
-    """Our mark: a record crate seen from the front, slatted, with three sleeves standing up out of it."""
-    for k, dx in enumerate((-0.55, 0.0, 0.55)):                                  # record sleeves
-        x0 = cx + (dx - 0.24) * s
-        d.rectangle([x0, cy - s * (1.15 - 0.1 * k), x0 + 0.48 * s, cy - s * 0.2], outline=rgba(fill), width=max(1, wd - 1))
-    d.rectangle([cx - s, cy - s * 0.3, cx + s, cy + s * 0.9], fill=rgba(fill))   # the crate
-    for yy in (0.08, 0.40, 0.72):
-        d.line([(cx - s, cy + s * yy), (cx + s, cy + s * yy)], fill=(0, 0, 0, 170), width=1)
-    d.rectangle([cx - s * 0.36, cy + s * 0.14, cx + s * 0.36, cy + s * 0.34], fill=(0, 0, 0, 190))   # the hand hole
+_GREASY = None
+
+
+def greasy_alpha(w=None, h=None):
+    """The Greasy.wtf logo (dripping Greasy script and the .wtf crate) as an L mask, w pixels wide or h tall. It comes
+    from greasy_wtf.png beside this file, so the panel shows through the crate's lattice."""
+    global _GREASY
+    if _GREASY is None:
+        _GREASY = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "greasy_wtf.png")).convert("L")
+    if h is None:
+        h = w * _GREASY.height / _GREASY.width
+    h = max(1, int(round(h)))
+    w = max(1, int(round(_GREASY.width * h / _GREASY.height)))
+    return _GREASY.resize((w, h), Image.LANCZOS)
 
 
 def signature(im, x, y, size=34, with_crate=True):
-    """Our red script signature where the maker's sits: leaning, printed thick, with a dark edge and a light one."""
+    """Our mark where the maker's signature sits: the Greasy.wtf logo in red, printed thick, with a dark edge and a
+    light one. Left edge at x, centred on y + 2; `size` is the old script size, about the logo's height."""
     S = 3
-    fnt = font(FONT_SCRIPT, size * S)
-    txt = "GreasyCratez"
-    tw = int(fnt.getlength(txt)) + 30 * S
-    th = int(size * S * 1.5)
-    m = Image.new("L", (tw, th), 0)
-    ImageDraw.Draw(m).text((8 * S, th // 2), txt, font=fnt, fill=255, anchor="lm")
-    shear = 0.16
-    m = m.transform((tw, th), Image.AFFINE, (1, shear, -shear * th / 2, 0, 1, 0), resample=Image.BICUBIC)
+    lg = greasy_alpha(h=int(size * 0.98) * S)
+    pad = 4 * S
+    m = Image.new("L", (lg.width + 2 * pad, lg.height + 2 * pad), 0)
+    m.paste(lg, (pad, pad))
     a = np.asarray(m, F32) / 255.0
     hi = np.clip(a - np.roll(np.roll(a, S, 0), S, 1), 0, 1)
     lo = np.clip(np.roll(np.roll(a, -S, 0), -S, 1) - a, 0, 1)
@@ -778,12 +779,7 @@ def signature(im, x, y, size=34, with_crate=True):
     drop = np.roll(np.roll(a, int(1.6 * S), 0), int(1.2 * S), 1)
     out_rgb, out_a = over(np.array(RED_DK, F32)[None, None, :] * np.ones(a.shape + (1,), F32), np.maximum(drop, lo) * 0.95, rgb, a)
     spr = sprite(out_rgb, out_a, S)
-    ox = x + (30 if with_crate else 0)
-    im.alpha_composite(spr, (int(ox - 8), int(y - spr.height / 2)))
-    if with_crate:
-        d = ImageDraw.Draw(im, "RGBA")
-        crate_glyph(d, x + 11 + 1, y + 3 + 1.5, 10, RED_DK)
-        crate_glyph(d, x + 11, y + 3, 10, RED)
+    im.alpha_composite(spr, (int(x - pad // S), int(y + 2 - spr.height / 2)))
 
 
 def wordmark(im, cx, y, cap_h=48, width=160, track=1.0):
