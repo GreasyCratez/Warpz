@@ -4,13 +4,13 @@
 The PEDAL page is the real pedal's face, upright and at its own proportions (reskin 2026-12-08, 0.1.2): a charcoal
 powder-coat box covered in facets of fine hatching, a band of yellow hatching behind the top knob row, six matte black
 knobs (a wide skirt, a ten-sided cap, a fat white pointer bar), two chrome mini toggles, two tiny M / L toggles, frosted
-LEDs, a wide white wordmark, two chrome footswitches and a red script signature. Everything solid is a height map lit
+LEDs, a wide white wordmark, two chrome footswitches and a red signature. Everything solid is a height map lit
 from the top left (the matte parts) or mapped through a chrome environment (the metal), supersampled 4x.
 
 Our spin: the hatching is ours and it WARPS. The facets are cut on a flat sheet (a random shatter), then the sheet is
 twisted around a point between the two footswitches, so every crease and every hatch line bends like tape pulled round
 a capstan; a small reel of wound tape sits on that point. The yellow facets along the top ridge are the leader tape.
-Our red script "GreasyCratez" with the crate stands where the maker's signature stands. No brand, logo, product name or
+Our crate and GREASYCRATEZ in red capitals stand where the maker's signature stands. No brand, logo, product name or
 artwork of the real pedal anywhere. The outboard box (ours: LEVEL, SPLICE, SYNC, HOLD STYLE and the notes) carries the
 far field of the same twisted sheet, much quieter.
 
@@ -51,7 +51,6 @@ import bent_spec   # noqa: E402
 FONT_SEMI = os.path.join(HERE, "fonts", "BarlowSemiCondensed-SemiBold.ttf")    # OFL (OFL.txt)
 FONT_MED = os.path.join(HERE, "fonts", "BarlowSemiCondensed-Medium.ttf")
 FONT_WORD = os.path.join(HERE, "fonts", "Montserrat-VF.ttf")                   # OFL (OFL-Montserrat.txt), the wordmark
-FONT_SCRIPT = os.path.join(HERE, "fonts", "SedgwickAve-Regular.ttf")           # OFL (OFL-SedgwickAve.txt), the signature
 
 # ------------------------------------------------------------------------------------------------------------------
 # Parameters: a mirror of src/warp_params.h (checked against build/params.json)
@@ -760,16 +759,19 @@ def crate_glyph(d, cx, cy, s, fill, wd=2):
 
 
 def signature(im, x, y, size=34, with_crate=True):
-    """Our red script signature where the maker's sits: leaning, printed thick, with a dark edge and a light one."""
+    """Our mark where the maker's signature sits: the crate and GREASYCRATEZ in red capitals, printed thick, with a
+    dark edge and a light one. `size` is the old script size; the capitals are a little over half of it."""
     S = 3
-    fnt = font(FONT_SCRIPT, size * S)
-    txt = "GreasyCratez"
-    tw = int(fnt.getlength(txt)) + 30 * S
+    fnt = font(FONT_SEMI, int(size * 0.56) * S)
+    txt = "GREASYCRATEZ"
+    track = 1.4 * S
+    tw = int(sum(fnt.getlength(ch) for ch in txt) + track * (len(txt) - 1)) + 30 * S
     th = int(size * S * 1.5)
     m = Image.new("L", (tw, th), 0)
-    ImageDraw.Draw(m).text((8 * S, th // 2), txt, font=fnt, fill=255, anchor="lm")
-    shear = 0.16
-    m = m.transform((tw, th), Image.AFFINE, (1, shear, -shear * th / 2, 0, 1, 0), resample=Image.BICUBIC)
+    md, cx = ImageDraw.Draw(m), 8 * S
+    for ch in txt:
+        md.text((cx, th // 2), ch, font=fnt, fill=255, anchor="lm")
+        cx += fnt.getlength(ch) + track
     a = np.asarray(m, F32) / 255.0
     hi = np.clip(a - np.roll(np.roll(a, S, 0), S, 1), 0, 1)
     lo = np.clip(np.roll(np.roll(a, -S, 0), -S, 1) - a, 0, 1)

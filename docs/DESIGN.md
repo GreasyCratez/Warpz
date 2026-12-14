@@ -83,7 +83,7 @@ own download page is the reference). Granular / WSOLA-style overlap-add: Verhels
 | Wordmark mid-face | Big spaced wordmark above the footswitches |
 | Footswitches centred in the strips | Two chrome footswitches with captions HOLD (right of the left key) and ON (left of the right key) |
 | No top edge | Power icon, up triangle, CTRL, down triangle; three jacks on the top edge |
-| Logo as small crate mark | Red script logo at the bottom: ours is "GreasyCratez" (Sedgwick Ave, OFL) with the crate mark |
+| Logo as small crate mark | Red script logo at the bottom: ours is the crate mark with GREASYCRATEZ in red capitals (Barlow Semi Condensed, OFL) |
 
 Behaviour changes in 0.1.1: M / L touch keys work (above); the HOLD legend order follows the manual (OVR top, NXT bottom).
 Kept as readings: segment length (Splice), glide time, ramp time, loop-decay mapping, random-event rules, Expression direction.
@@ -97,7 +97,7 @@ Skin only (0.1.2). Real face (photo `briefs/Warpz-ref/photo_front.jpg`) against 
 - **Yellow band**: thin yellow hatching in the shards along the top ridge behind the knob row (finer than the 0.1.2 first draft, which read as chunky stripes).
 - **Knobs**: matte black flat skirt, smaller knurled cap, long white bar from the cap to the skirt edge. Ours: height-map lit, 30-flute knurl on the cap, bar 0.2R..0.9R; pointer exact over all 127 frames.
 - **Toggles**: chrome hex nut, dark glossy lever tip; tiny M / L toggles with a lever lying sideways. Footswitches: chrome nut, washer, domed button, all lit with a chrome environment.
-- **Lettering**: Barlow Semi Condensed for legends, Montserrat ExtraBold wide-tracked for the wordmark, dark edge round white print as on the real face. Red script signature: ours is "GreasyCratez" with a record-crate mark.
+- **Lettering**: Barlow Semi Condensed for legends, Montserrat ExtraBold wide-tracked for the wordmark, dark edge round white print as on the real face. Red script signature: ours is the record-crate mark with GREASYCRATEZ in red capitals.
 - **Outboard box** (ours): the far field of the same twisted sheet, much quieter; notes in the same lettering.
 
 Still differs: the real print is a laser-etched relief with real depth and grain (ours is an emboss approximation); the real wordmark letters are a custom slab, ours Montserrat; knob cap knurl is finer on the photo; the reel and crate mark are ours, deliberately.
