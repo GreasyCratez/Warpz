@@ -44,7 +44,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.environ.get("MPC_SDK") or os.path.join(HERE, "..", "..", ".."), "tools"))
 from gen_ui import (Obj, obj, dump_json, entry, component_definition, action, knob_filmstrip_data,  # noqa: E402
-                    button_data, knob_overlay_data, overlay_component)
+                    button_data, knob_overlay_data, menu_overlay_data, overlay_component)
+import pedal3d as P3  # noqa: E402  the PEDAL page: a 3D plate with live parts and a control deck
 import bent_board  # noqa: E402  the BENT page, shared look across the GreasyCratez family
 import bent_spec   # noqa: E402
 
@@ -341,140 +342,6 @@ def knob_strip(size, vis, frames=127, sweep=300.0):
     return strip
 
 
-def _nut(x, y, R, rot):
-    """A chrome hex nut with the round chamfer real nuts have; returns (height, coverage)."""
-    r = np.hypot(x, y)
-    hexd = sd_hex(x, y, R * 0.866, rot)
-    Hn = np.minimum(dome(hexd, 0.10 * R, 0.20 * R, rounded=False), 0.20 * R - np.clip(r - 0.84 * R, 0.0, None) * 0.85)
-    return np.clip(Hn, 0.0, None), cov(hexd)
-
-
-def toggle_vert_strip(size, positions, rot=0.0):
-    """Mini bat toggle from the front, as on the real face: a chrome hex nut, the bushing, and the lever up, centre
-    (pointing at you) or down."""
-    big = size * SS
-    R = big * 0.44
-    x, y = grid(big, big)
-    r = np.hypot(x, y)
-    Hn, nut_a = _nut(x, y, R, rot)
-    Hb = dome(np.abs(r - 0.47 * R) - 0.11 * R, 0.07 * R, 0.13 * R)
-    hole = cov(r - 0.36 * R)
-    Hm = Hn + Hb * (r < 0.62 * R) - 0.10 * R * hole
-    v = chrome(Hm)
-    v = v * (1.0 - hole) + (20.0 + 26.0 * np.clip(-(x * 0.5 + y * 0.7) / (0.36 * R), -1.0, 1.0)) * hole
-    v *= 1.0 - 0.25 * soft(np.abs(r - 0.60 * R), 0.05 * R)
-    sh_a = np.maximum(0.62 * soft(sd_hex(x - 0.07 * R, y - 0.13 * R, R * 0.86, rot), 0.26 * R),
-                      0.5 * soft(sd_hex(x, y, R * 0.866, rot), 0.06 * R, 1.2))
-    base_rgb, base_a = over(np.zeros((big, big, 3), F32), sh_a, g3(v), nut_a)
-    strip = Image.new("RGBA", (size, size * len(positions)), (0, 0, 0, 0))
-    for fi, pos in enumerate(positions):
-        ty = -pos * 0.58 * R
-        r0, r1 = (0.20 if pos else 0.31) * R, (0.27 if pos else 0.31) * R
-        d, dist, rad, t = sd_capsule(x, y, 0.0, 0.0, 0.0, ty, r0, r1)
-        Hl = np.sqrt(np.clip(1.0 - (dist / rad) ** 2, 0.0, 1.0)) * rad * 1.1 + t * 0.2 * R
-        lv = chrome(Hl)
-        if pos == 0 or True:
-            lv = lv * 0.30 + 10.0 + 150.0 * np.exp(-(((x + 0.10 * R) ** 2 + (y - ty * 0.55 + 0.12 * R) ** 2) / (0.08 * R) ** 2)) * (0.0 if False else 1.0)
-        ds, _, _, _ = sd_capsule(x - 0.10 * R, y - 0.16 * R, 0.0, 0.0, 0.0, ty, r0, r1)
-        rgb = base_rgb * (1.0 - 0.6 * soft(ds, 0.14 * R) * base_a)[..., None]
-        rgb, al = over(rgb, base_a, g3(lv), cov(d))
-        strip.paste(sprite(rgb, al), (0, fi * size))
-    return strip
-
-
-def slide_strip(w, h, positions):
-    """The tiny M / L toggle: a small chrome bushing and a short lever lying to the left or to the right."""
-    bw, bh = w * SS, h * SS
-    R = bh * 0.34
-    x, y = grid(bw, bh)
-    r = np.hypot(x, y)
-    Hb = dome(np.abs(r - 0.70 * R) - 0.30 * R, 0.16 * R, 0.30 * R)
-    hole = cov(r - 0.40 * R)
-    v = chrome(Hb) * (1.0 - hole) + 18.0 * hole
-    sh_a = np.maximum(0.6 * soft(np.hypot(x - 0.10 * R, y - 0.18 * R) - R, 0.5 * R), 0.5 * soft(r - R, 0.12 * R, 1.2))
-    base_rgb, base_a = over(np.zeros((bh, bw, 3), F32), sh_a, g3(v), cov(r - R))
-    strip = Image.new("RGBA", (w, h * len(positions)), (0, 0, 0, 0))
-    for fi, pos in enumerate(positions):
-        tx = pos * 1.35 * R
-        d, dist, rad, t = sd_capsule(x, y, 0.0, 0.0, tx, 0.0, 0.30 * R, 0.46 * R)
-        lv = chrome(np.sqrt(np.clip(1.0 - (dist / rad) ** 2, 0.0, 1.0)) * rad * 1.1 + t * 0.3 * R)
-        ds, _, _, _ = sd_capsule(x - 0.12 * R, y - 0.22 * R, 0.0, 0.0, tx, 0.0, 0.30 * R, 0.46 * R)
-        sa = 0.55 * soft(ds, 0.30 * R)
-        rgb, al = over(base_rgb * (1.0 - sa * (base_a > 0.5))[..., None], np.maximum(base_a, sa), g3(lv), cov(d))
-        strip.paste(sprite(rgb, al), (0, fi * h))
-    return strip
-
-
-def stomp(size, vis, pressed=False):
-    """Footswitch from above: a thin washer, the chrome hex nut, the threaded bushing, the polished button."""
-    big = size * SS
-    R = vis * SS / 2.0
-    x, y = grid(big, big)
-    r = np.hypot(x, y)
-    Hw = dome(r - 0.945 * R, 0.04 * R, 0.035 * R)
-    Hn = dome(r - 0.975 * R, 0.13 * R, 0.21 * R)
-    nut_a = cov(r - 0.975 * R)
-    Hb = dome(np.abs(r - 0.555 * R) - 0.115 * R, 0.06 * R, 0.17 * R) * (r < 0.70 * R)
-    rb = (0.405 if not pressed else 0.395) * R
-    Hbtn = (0.20 if not pressed else 0.13) * R + (0.20 if not pressed else 0.15) * R * np.sqrt(np.clip(1.0 - (r / rb) ** 2.6, 0.0, 1.0))
-    btn = cov(r - rb)
-    Hm = (Hw + Hn + Hb) * (1.0 - btn) + Hbtn * btn
-    v = chrome(Hm)
-    rng = np.random.default_rng(3)
-    v += blur3(rng.normal(0.0, 1.0, (big, big)).astype(F32)) * 3.0 * (1.0 - btn)
-    gap = soft(np.abs(r - 0.425 * R), 0.035 * R, 1.0)                  # the dark slot round the button
-    v *= 1.0 - 0.80 * gap
-    v *= 1.0 - 0.30 * soft(np.abs(r - 0.70 * R), 0.04 * R)             # where the bushing meets the nut
-    for rr_, dk in ((0.80, 0.34), (0.88, 0.28), (0.945, 0.40)):         # concentric washer rings
-        v *= 1.0 - dk * soft(np.abs(r - rr_ * R), 0.022 * R, 1.0)
-    v += 38.0 * soft(np.abs(r - 0.84 * R), 0.02 * R, 1.0) * (r < 0.97 * R)
-    knu = np.clip(np.cos(np.arctan2(y, x) * 36.0), 0, 1) * ((r > 0.90 * R) & (r < 0.975 * R))
-    v *= 1.0 - 0.18 * knu
-    thread = 0.5 + 0.5 * np.sin(r / R * 150.0)
-    v *= 1.0 - 0.10 * thread * ((r > 0.46 * R) & (r < 0.66 * R))
-    if pressed:
-        v = np.where(btn > 0, v * 0.80 + 6.0, v)
-    sh_a = np.maximum(0.66 * soft(np.hypot(x - 0.08 * R, y - 0.13 * R) - 0.99 * R, 0.24 * R),
-                      0.55 * soft(r - R, 0.06 * R, 1.2))
-    rgb, al = over(np.zeros((big, big, 3), F32), sh_a, g3(v), np.maximum(nut_a, cov(r - 0.945 * R)))
-    return sprite(rgb, al)
-
-
-def led_strip(size, colours):
-    """The face's LED: a frosted dome set straight into the paint (no bezel). None = dark."""
-    big = size * SS
-    R = big * 0.345
-    x, y = grid(big, big)
-    r = np.hypot(x, y)
-    strip = Image.new("RGBA", (size, size * len(colours)), (0, 0, 0, 0))
-    Hd = R * 0.75 * np.sqrt(np.clip(1.0 - (r / R) ** 2, 0.0, 1.0))
-    sh, sp = shade(Hd, amb=0.72, gloss=0.30, shin=22)
-    lens_a = cov(r - R)
-    ring = soft(np.abs(r - R), 0.09 * R, 1.0)
-    for fi, col in enumerate(colours):
-        if col:
-            c = np.array(col, F32)
-            core = np.clip(1.0 - r / R, 0.0, 1.0)[..., None]
-            rgb = c * (0.80 + 0.2 * core) + (255.0 - c) * (core ** 1.6) * 0.95
-            rgb = rgb * (0.92 + 0.08 * sh[..., None]) + sp[..., None] * 0.5
-            glow_a = 0.70 * np.clip(1.0 - (r - R * 0.8) / (big * 0.5 - R * 0.8), 0.0, 1.0) ** 2.2
-            out_rgb, out_a = over(np.broadcast_to(c, (big, big, 3)).astype(F32), glow_a, rgb, lens_a)
-        else:
-            rgb = g3(146.0 * sh + sp) * (1.0 - 0.45 * ring[..., None])
-            sh_a = 0.45 * soft(np.hypot(x - 0.06 * R, y - 0.10 * R) - R, 0.30 * R)
-            out_rgb, out_a = over(np.zeros((big, big, 3), F32), sh_a, rgb, lens_a)
-        strip.paste(sprite(out_rgb, out_a), (0, fi * size))
-    return strip
-
-
-def label_button(text, on, w, h, size=15):
-    """A printed legend that is also a touch key: white print as on the face, yellow when its position is selected."""
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im, "RGBA")
-    printed(d, (w / 2, h / 2), text, font(FONT_SEMI, size), YELLOW if on else LAB, track=0.8, edge=1)
-    return im
-
-
 def pill_button(text, on, w, h):
     """SYNC / DRIFT: a lit key in a dark bezel (yellow lens when on)."""
     bw, bh = w * SS, h * SS
@@ -497,32 +364,6 @@ def pill_button(text, on, w, h):
     else:
         tracked(d, (w / 2, h / 2), text, fnt, rgba(mix(YELLOW, LAB_SOFT, 0.55)), track=1.4)
     return im
-
-
-def jack_img(w=80, h=32):
-    """A jack on the top edge, seen from the front: the black barrel and its knurled silver nut."""
-    bw, bh = w * SS, h * SS
-    x, y = grid(bw, bh)
-    rgb = np.zeros((bh, bw, 3), F32)
-    al = np.zeros((bh, bw), F32)
-    # the barrel: gloss black, a rim of light on its lip, a streak down its left
-    by = y + 5.0 * SS
-    db = sd_box(x, by, 27.0 * SS, 9.5 * SS, 4.5 * SS)
-    cyl = np.clip(1.0 - (x / (27.0 * SS)) ** 2, 0.0, 1.0) ** 0.5
-    v = 20.0 + 26.0 * cyl + 70.0 * np.exp(-((x + 11.0 * SS) / (4.5 * SS)) ** 2) + 26.0 * np.exp(-((x - 15.0 * SS) / (3.0 * SS)) ** 2)
-    v *= 0.72 + 0.28 * (np.sin(by / SS * 2.2) > -0.3)
-    v += 120.0 * soft(np.abs(by + 7.6 * SS), 1.3 * SS, 1.0) * cyl
-    rgb, al = over(rgb, al, g3(v), cov(db))
-    # the nut: knurled silver
-    ny = y - 9.0 * SS
-    dn = sd_box(x, ny, 38.5 * SS, 6.0 * SS, 2.0 * SS)
-    cyl = np.clip(1.0 - (x / (40.0 * SS)) ** 2, 0.0, 1.0) ** 0.5
-    v = 70.0 + 150.0 * cyl * (0.72 + 0.28 * np.exp(-((x + 12.0 * SS) / (11.0 * SS)) ** 2))
-    v *= 0.74 + 0.26 * (np.sin(x / SS * 2.3) > -0.25)
-    v *= 1.0 - 0.38 * np.clip(ny / (6.0 * SS), 0.0, 1.0)
-    v += 26.0 * soft(np.abs(ny + 5.0 * SS), 1.0 * SS, 1.0)
-    rgb, al = over(rgb, al, g3(v), cov(dn))
-    return sprite(rgb, al)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -817,71 +658,12 @@ def wordmark(im, cx, y, cap_h=48, width=160, track=1.0):
     return spr.width
 
 
-def face_icons(im):
-    """The white marks along the top edge: the supply polarity, in, CTRL, out."""
-    S = 3
-    lay = Image.new("RGBA", (FACE_W * S, 60 * S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(lay)
-    cy = (ICON_Y - FACE_Y) * S
-
-    def marks(col, grow, off):
-        g = grow * S
-        ox, oy = off[0] * S, off[1] * S
-        a = (COL[0] - FACE_X) * S + ox
-        y = cy + oy
-        wd = 3 * S + 2 * g
-        d.line([(a - 24 * S, y), (a - 9 * S, y)], fill=col, width=wd)                     # + and its lead
-        d.line([(a - 30 * S, y - 5 * S - g), (a - 30 * S, y + 5 * S + g)], fill=col, width=wd)
-        d.line([(a - 35 * S - g, y), (a - 25 * S, y)], fill=col, width=wd)
-        d.arc([a - 9 * S - g, y - 9 * S - g, a + 9 * S + g, y + 9 * S + g], 50, 310, fill=col, width=wd)    # the C
-        d.ellipse([a - 3.2 * S - g, y - 3.2 * S - g, a + 3.2 * S + g, y + 3.2 * S + g], fill=col)
-        d.line([(a + 2 * S, y), (a + 22 * S, y)], fill=col, width=wd)
-        d.line([(a + 26 * S - g, y), (a + 35 * S + g, y)], fill=col, width=wd)            # -
-        for cx_, up in (((JACK_X[0] - FACE_X) * S + ox, True), ((JACK_X[2] - FACE_X) * S + ox, False)):
-            hw, hh = 13 * S + 1.4 * g, 11 * S + 1.2 * g
-            pts = [(cx_ - hw, y + hh), (cx_ + hw, y + hh), (cx_, y - hh)] if up else [(cx_ - hw, y - hh), (cx_ + hw, y - hh), (cx_, y + hh)]
-            d.polygon(pts, fill=col)
-
-    marks(rgba(EDGE, 150), 1, (1.0, 1.0))
-    marks(rgba(EDGE, 215), 1, (0, 0))
-    marks(rgba(LAB), 0, (0, 0))
-    im.alpha_composite(lay.resize((FACE_W, 60), Image.LANCZOS), (FACE_X, FACE_Y))
-    d = ImageDraw.Draw(im, "RGBA")
-    printed(d, (JACK_X[1], ICON_Y), "CTRL", font(FONT_SEMI, 20), LAB, track=1.5)
-
-
 JACK_X = (FACE_X + 157, FACE_X + 244, FACE_X + 331)
 
 
 # ------------------------------------------------------------------------------------------------------------------
 # Backgrounds
 # ------------------------------------------------------------------------------------------------------------------
-def draw_face(im):
-    for k, jx in enumerate(JACK_X):
-        j = jack_img()
-        im.alpha_composite(j, (jx - j.width // 2, FACE_Y - j.height + 2))
-    rgb, alpha, sh, sp = powder_box(FACE_W, FACE_H, 26, BODY_TOP, BODY_BOT, 38)
-    black, yellow, emb = hatch_art(FACE_X, FACE_Y, FACE_W, FACE_H, 20261208, 1250.0, face_classify, gain=1.0, reel=True)
-    rgb = ink_on(rgb, black, yellow, emb)
-    box_to_page(im, FACE_X, FACE_Y, rgb, alpha, sh, sp, 26)
-    face_icons(im)
-    d = ImageDraw.Draw(im, "RGBA")
-    lab = font(FONT_SEMI, 21)
-    small = font(FONT_SEMI, 16)
-    a, b, c = COL
-    for cx_, nm in ((a, "SPEED"), (b, "TIME"), (c, "PITCH")):
-        printed(d, (cx_, NAME1_Y), nm, lab, track=1.6)
-    for cx_, nm in ((a, "BLEND"), (c, "RAND")):
-        printed(d, (cx_, NAME2_Y), nm, lab, track=1.6)
-    printed(d, (b - TOG_DX, CAP_Y), "HOLD", small, track=1.2)
-    printed(d, (b + TOG_DX, CAP_Y), "DIR", small, track=1.2)
-    wordmark(im, FACE_X + FACE_W / 2.0, WORD_Y)
-    d = ImageDraw.Draw(im, "RGBA")
-    printed(d, (FACE_X + 130, FS_Y), "HOLD", font(FONT_SEMI, 20), track=0.8, anchor="lm")
-    printed(d, (c - 59, FS_Y), "ON", font(FONT_SEMI, 20), track=0.8, anchor="rm")
-    signature(im, FACE_X + 30, SIG_Y)
-
-
 def quiet_classify(x0, w):
     """Our own boxes: the same shattered sheet from edge to edge (a margin left bare), with no solids and no yellow."""
     def f(cx, cy, verts, rnd):
@@ -901,61 +683,6 @@ def rule(d, x0, x1, y):
     d.line([(x0, y + 2), (x1, y + 2)], fill=(255, 255, 255, 40), width=1)
 
 
-def draw_outboard(im):
-    rgb, alpha, sh, sp = powder_box(OUT_W, FACE_H, 26, OUT_TOP, OUT_BOT, 77)
-    black, yellow, emb = hatch_art(OUT_X, FACE_Y, OUT_W, FACE_H, 20261209, 2600.0, quiet_classify(OUT_X, OUT_W),
-                                   gain=quiet_gain(OUT_X, 0.46, 0.15, 240.0))
-    rgb = ink_on(rgb, black, yellow, emb * 0.5)
-    box_to_page(im, OUT_X, FACE_Y, rgb, alpha, sh, sp, 26)
-    d = ImageDraw.Draw(im, "RGBA")
-    lab = font(FONT_SEMI, 21)
-    small = font(FONT_SEMI, 16)
-    tiny = font(FONT_SEMI, 15)
-    cx = COL_D
-    # column D: our four controls
-    printed(d, (cx, ICON_Y), "OUTBOARD", font(FONT_SEMI, 20), LAB, track=3.0)
-    ny1 = K1Y + KNOB_VIS // 2 + VAL_GAP + VAL_H + 15
-    ny2 = K2Y + KNOB_VIS // 2 + VAL_GAP + VAL_H + 15
-    printed(d, (cx, ny1), "LEVEL", lab, track=1.6)
-    printed(d, (cx, ny1 + 19), "WET TRIM", tiny, LAB_SOFT, track=1.2)
-    printed(d, (cx, ny2), "SPLICE", lab, track=1.6)
-    printed(d, (cx, ny2 + 19), "SEG. LENGTH", tiny, LAB_SOFT, track=0.5)
-    printed(d, (cx, STYLE_Y - 40), "HOLD STYLE", small, track=1.4)
-    # the notes
-    tx = OUT_X + 208
-    rx = OUT_X + OUT_W - 32
-    head = font(FONT_SEMI, 20)
-    key = font(FONT_SEMI, 17)
-    body = font(FONT_MED, 17)
-    printed(d, (tx, ICON_Y), "HOW IT PLAYS", head, YELLOW, track=3.0, anchor="lm")
-    printed(d, (rx, ICON_Y), "THIS BOX IS OURS, NOT ON THE PEDAL", tiny, LAB_SOFT, track=1.2, anchor="rm")
-    rule(d, tx, rx, ICON_Y + 19)
-    lines = [
-        ("SPEED", "reverse to forward, stopped in the middle. Reverse plays the last bit backwards."),
-        ("TIME", "stretches or squeezes without changing pitch. Squeezing only works on a hold loop."),
-        ("PITCH", "steps through musical intervals, up to two octaves either way."),
-        ("RAND", "random stutters and slices; SPEED and PITCH are scattered by how far they are turned."),
-        ("ON", "engages the effect. With SPEED stopped it winds down like a turntable (RAMP, MIDI page)."),
-        ("HOLD", "PEDAL style: keep it down to record a loop, let go to play it (OVR / REC / NXT). "
-                 "GATE style: it records one SPLICE length, plays it, and going back up returns to live."),
-        ("M / L", "Momentary keys spring back when you let go. Touching ON while a loop plays stops it."),
-        ("SPLICE", "the length of a live segment and of a GATE loop; SYNC ties it to the MPC tempo."),
-    ]
-    y = ICON_Y + 48
-    for k, txt in lines:
-        wrapped = textwrap.wrap(txt, 68)
-        printed(d, (tx, y), k, key, LAB, track=1.6, anchor="lm")
-        for j, ln in enumerate(wrapped):
-            d.text((tx + 82 + 1, y - 10 + j * 21 + 1), ln, font=body, fill=rgba(EDGE, 210))
-            d.text((tx + 82, y - 10 + j * 21), ln, font=body, fill=rgba(LAB, 240))
-        y += 21 * len(wrapped) + 14
-    # our marks, bottom right
-    rule(d, tx, rx, FACE_Y + FACE_H - 86)
-    signature(im, tx - 4, FACE_Y + FACE_H - 46, size=32)
-    d = ImageDraw.Draw(im, "RGBA")
-    printed(d, (rx, FACE_Y + FACE_H - 44), "CRATE-DUG FILTH  •  MADE FOR MPC", small, LAB_SOFT, track=1.8, anchor="rm")
-
-
 def page_bg():
     im = Image.new("RGBA", (W, HT), BG_BOT + (255,))
     x, y = grid(W, HT)
@@ -963,13 +690,6 @@ def page_bg():
     rgb = np.array(BG_BOT, F32)[None, None, :] + (np.array(BG_TOP, F32) - np.array(BG_BOT, F32))[None, None, :] * v[..., None]
     out = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), np.full((HT, W), 255, np.uint8)])
     im.alpha_composite(Image.fromarray(out, "RGBA"))
-    return im
-
-
-def draw_pedal_tab():
-    im = page_bg()
-    draw_face(im)
-    draw_outboard(im)
     return im
 
 
@@ -1038,51 +758,6 @@ def knob_w(p, cx, cy, size=KNOB, vis=KNOB_VIS, strip="knob_face.png"):
     return dict(kind="knob", param=p, cx=cx, cy=cy, size=size, vis=vis, strip=strip, pw=VAL_W, vcol=VAL_TEXT)
 
 
-def lever_w(p, cx, cy, legends, tag, strip="tog3_v.png", frames=3, lw=LEG_W, lh=LEG_H, size=TOG, side="left"):
-    """A mini toggle with its legend keys stacked beside it (top row = the highest choice)."""
-    wg = [dict(kind="lever", param=p, cx=cx, cy=cy, strip=strip, frames=frames, size=size, drag="Vertical")]
-    n = len(legends)
-    for k, t in enumerate(legends):
-        # legends are listed in choice order; draw them top to bottom with the last choice on top
-        row = n - 1 - k
-        lx = cx - size // 2 - 1 - lw if side == "left" else cx + size // 2 + 1
-        ly = cy - (n * lh) // 2 + row * lh
-        wg.append(dict(kind="legend", param=p, idx=k, n=n, x=lx, y=ly, w=lw, h=lh, img="lg_%s_%d" % (tag, k), text=t, size=15))
-    return wg
-
-
-def ml_widgets(p, cx, cy, tag):
-    wg = [dict(kind="lever", param=p, cx=cx, cy=cy, strip="slide2.png", frames=2, size=44, w=44, h=26, drag="Horizontal")]
-    for k, t in enumerate(("M", "L")):
-        lx = cx - 22 - 21 if k == 0 else cx + 22 + 1
-        wg.append(dict(kind="legend", param=p, idx=k, n=2, x=lx, y=cy - 12, w=20, h=24, img="lg_%s_%d" % (tag, k), text=t, size=16))
-    return wg
-
-
-def face_widgets():
-    """PEDAL tab: the face (columns A, B, C) and the outboard column D."""
-    wg = []
-    a, b, c = COL
-    wg.append(knob_w("Speed", a, K1Y))
-    wg.append(knob_w("Blend", a, K2Y))
-    wg.append(dict(kind="led", param="Hold", cx=a, cy=LED_Y, size=34, strip="led_red.png", frames=2))
-    wg += ml_widgets("Hold M/L", a, ML_Y, "hml")
-    wg.append(dict(kind="stomp", param="Hold", ml="Hold M/L", inv=False, cx=a, cy=FS_Y, size=FS, vis=FS_VIS))
-    wg.append(knob_w("Time", b, K1Y))
-    wg += lever_w("Hold Mode", b - TOG_DX, TOG_Y, ("NXT", "REC", "OVR"), "hold", side="left")
-    wg += lever_w("Direction", b + TOG_DX, TOG_Y, ("REV", "ALT", "FWD"), "dir", side="right")
-    wg.append(knob_w("Pitch", c, K1Y))
-    wg.append(knob_w("Rand", c, K2Y))
-    wg.append(dict(kind="led", param="On", ml="On M/L", inv=True, cx=c, cy=LED_Y, size=34, strip="led_blue.png", frames=2))
-    wg += ml_widgets("On M/L", c, ML_Y, "oml")
-    wg.append(dict(kind="stomp", param="On", ml="On M/L", inv=True, cx=c, cy=FS_Y, size=FS, vis=FS_VIS))
-    wg.append(knob_w("Level", COL_D, K1Y))
-    wg.append(knob_w("Splice", COL_D, K2Y))
-    wg.append(dict(kind="pill", param="Sync", idx=1, n=1, x=COL_D - 56, y=SYNC_Y, w=112, h=40, img="pill_sync", text="SYNC MPC"))
-    wg += lever_w("Hold Style", COL_D - 28, STYLE_Y, ("PEDAL", "GATE"), "style", strip="tog2_v.png", frames=2, lw=58, side="right")
-    return wg
-
-
 def midi_widgets():
     wg = []
     for y, p in zip(MIDI_Y, ("Expression", "Loop Decay", "Semitone", "Glide")):
@@ -1145,21 +820,46 @@ def knob_cell_def(strip, size, vis, vcol, pw):
     return component_definition(acts("knob overlay"), children, "00000000")
 
 
-def lever_def(strip, w, h, frames, drag):
-    children = [focus_child(w, h),
-                entry("lever", "Knob", knob_filmstrip_data(strip, frames, drag=drag), "0 0 %d %d" % (w, h),
-                      "No", "Show", "Always")]
-    return component_definition(acts("menu overlay"), children, "00000000")
-
-
 def cell_name(wd):
     return "knob_%s_%d_%d" % (wd["strip"].split(".")[0], wd["size"], wd["vis"])
+
+
+def deck_cell_name(wd):
+    return "deck_knob_menu" if wd["param"] in CHOICES else "deck_knob"
+
+
+def deck_cell_def(wd):
+    """A deck knob cell: the knob, and its value in the slot printed in the background."""
+    w, h = wd["cw"], wd["ch"]
+    children = [focus_child(w, h),
+                entry("knob", "Knob", knob_filmstrip_data(wd["strip"], 127), "%d %d %d %d" % (wd["kx"], wd["ky"], wd["size"], wd["size"]),
+                      "No", "Show", "Always"),
+                entry("value", "Label", label("Value", argb(P3.VALUE), 18.0),
+                      "%d %d %d %d" % ((w - P3.VAL_W) // 2, P3.VAL_Y - 1, P3.VAL_W, P3.VAL_H), "No", "Show", "Always")]
+    return component_definition(acts("menu overlay" if wd["param"] in CHOICES else "knob overlay"), children, "00000000")
+
+
+def face_def(wd):
+    """A live knob on the pedal itself: the pointer film strip only (its value shows on the deck)."""
+    w, h = wd["cw"], wd["ch"]
+    children = [focus_child(w, h), entry("knob", "Knob", knob_filmstrip_data(wd["strip"], 127), "0 0 %d %d" % (w, h), "No", "Show", "Always")]
+    return component_definition(acts("knob overlay"), children, "00000000")
+
+
+def lever_def(wd):
+    """A rendered mini toggle: its positions as a film strip, dragged along the toggle's own direction."""
+    w, h = wd["cw"], wd["ch"]
+    children = [focus_child(w, h),
+                entry("lever", "Knob", knob_filmstrip_data(wd["strip"], wd["frames"], drag=wd["drag"]), "0 0 %d %d" % (w, h),
+                      "No", "Show", "Always")]
+    return component_definition(acts("menu overlay"), children, "00000000")
 
 
 def build_tui(widgets_by_tab, cell_defs):
     defs = list(cell_defs.items())
     bgc = "ff1c1816"
     defs.append(("knob overlay", overlay_component("KnobOverlay", knob_overlay_data(False), bgc)))
+    defs.append(("menu overlay", overlay_component("MenuOverlay", menu_overlay_data(), bgc)))
 
     def children_for(widgets):
         ch = []
@@ -1171,45 +871,47 @@ def build_tui(widgets_by_tab, cell_defs):
                 cw, chh = knob_cell_size(wd["size"], wd["vis"])
                 ch.append(entry(p, cell_name(wd), obj(("version", 1), ("handleName", "Data")),
                                 "%d %d %d %d" % (wd["cx"] - cw // 2, wd["cy"] - wd["size"] // 2, cw, chh), "Yes", "Hide", "Always", remap=remap))
+            elif k == "dknob":
+                ch.append(entry(p, deck_cell_name(wd), obj(("version", 1), ("handleName", "Data")),
+                                "%d %d %d %d" % (wd["x"], wd["y"], wd["cw"], wd["ch"]), "Yes", "Hide", "Always", remap=remap))
+            elif k == "face":
+                ch.append(entry(p + " pedal", "face_" + wd["strip"].split(".")[0], obj(("version", 1), ("handleName", "Data")),
+                                "%d %d %d %d" % (wd["x"], wd["y"], wd["cw"], wd["ch"]), "Yes", "Hide", "Always", remap=remap))
             elif k == "lever":
-                lw_, lh_ = wd.get("w", wd.get("size", TOG)), wd.get("h", wd.get("size", TOG))
-                name = "lever_%s" % wd["strip"].split(".")[0]
-                ch.append(entry(p + " lever", name, obj(("version", 1), ("handleName", "Data")),
-                                "%d %d %d %d" % (wd["cx"] - lw_ // 2, wd["cy"] - lh_ // 2, lw_, lh_), "Yes", "Hide", "Always", remap=remap))
+                ch.append(entry(p + " lever", "lever_" + wd["strip"].split(".")[0], obj(("version", 1), ("handleName", "Data")),
+                                "%d %d %d %d" % (wd["x"], wd["y"], wd["cw"], wd["ch"]), "Yes", "Hide", "Always", remap=remap))
             elif k in ("legend", "pill"):
                 bid, n = (wd["idx"], wd["n"]) if wd["n"] > 1 else (1, 1)
                 ch.append(entry("%s %d" % (p, wd["idx"]), "Button", button_data(wd["img"] + "_on.png", wd["img"] + "_off.png", bid, n),
                                 "%d %d %d %d" % (wd["x"], wd["y"], wd["w"], wd["h"]), "No", "Hide", "Always", remap=remap))
             elif k == "stomp":
-                s = wd["size"]
                 ml = wd.get("ml")
                 # one key per M/L position, stacked: the momentary one springs back when the finger lifts
                 for step in ((0, 1) if ml else (1,)):
                     mom = step == 0
                     handle = ("ResetOnGestureEnd/" + H(p)) if mom else H(p)
-                    on_i, off_i = ("stomp_on.png", "stomp_off.png")
+                    on_i, off_i = wd["on"], wd["off"]
                     if mom and wd.get("inv"):
                         on_i, off_i = off_i, on_i
                     inval = ["IndexedEnabling/%d/2/%s" % (step, H(ml))] if ml else None
-                    ch.append(entry(p + (" momentary" if mom else ""), "Button", button_data(on_i, off_i, 1, 1),
-                                    "%d %d %d %d" % (wd["cx"] - s // 2, wd["cy"] - s // 2, s, s), "No", "Hide", "Always",
+                    ch.append(entry("%s %s%s" % (p, wd["tag"], " momentary" if mom else ""), "Button", button_data(on_i, off_i, 1, 1),
+                                    "%d %d %d %d" % (wd["x"], wd["y"], wd["cw"], wd["ch"]), "No", "Hide", "Always",
                                     remap=[("Data", handle)], invalidating=inval))
             elif k == "led":
-                s = wd["size"]
                 ml = wd.get("ml")
                 for step in ((0, 1) if ml else (1,)):
                     img = wd["strip"]
                     if step == 0 and wd.get("inv"):
                         img = wd["strip"].replace(".png", "_inv.png")
                     strip = obj(("version", 2), ("imageType", "FilmStrip"), ("colour", "0"), ("image", img),
-                                ("numFrames", wd["frames"]), ("handleName", "Data"))
+                                ("numFrames", 2), ("handleName", "Data"))
                     ch.append(entry(p + " led" + (" m" if step == 0 else ""), "Image", strip,
-                                    "%d %d %d %d" % (wd["cx"] - s // 2, wd["cy"] - s // 2, s, s), "No", "Hide", "Always",
+                                    "%d %d %d %d" % (wd["x"], wd["y"], wd["cw"], wd["ch"]), "No", "Hide", "Always",
                                     remap=remap, invalidating=(["IndexedEnabling/%d/2/%s" % (step, H(ml))] if ml else None)))
         return ch
 
     tabs = []
-    specs = [("PEDAL", 0, "bg_pedal.png", widgets_by_tab["face"], pedal_qrects()),
+    specs = [("PEDAL", 0, "bg_pedal.png", widgets_by_tab["face"] + P3.deck_widgets(), pedal_qrects()),
              ("MIDI", 1, "bg_midi.png", widgets_by_tab["midi"], midi_qrects())]
     for name, fk, bg, widgets, rects in specs:
         tabs.append(obj(("version", 1), ("tabName", name), ("fnKeyIndex", fk), ("fnKeySubIndex", 0),
@@ -1235,20 +937,12 @@ def build_tui(widgets_by_tab, cell_defs):
 
 
 def widget_box(wd):
-    """What the player sees of a control (the film strips carry a transparent shadow margin that does not count)."""
-    k = wd["kind"]
-    if k == "knob":
+    """What the player sees of a control."""
+    if wd["kind"] == "knob":
         cw, chh = knob_cell_size(wd["size"], wd["vis"])
         return wd["cx"] - cw // 2, wd["cy"] - wd["size"] // 2, cw, chh
-    if k == "stomp":
-        v = wd["size"]
-        return wd["cx"] - v // 2, wd["cy"] - v // 2, v, v
-    if k == "led":
-        return wd["cx"] - wd["size"] // 2, wd["cy"] - wd["size"] // 2, wd["size"], wd["size"]
-    if k == "lever":
-        s = wd.get("size", TOG)
-        w_, h_ = wd.get("w", s), wd.get("h", s)
-        return wd["cx"] - w_ // 2, wd["cy"] - h_ // 2, w_, h_
+    if "cw" in wd:
+        return wd["x"], wd["y"], wd["cw"], wd["ch"]
     return wd["x"], wd["y"], wd["w"], wd["h"]
 
 
@@ -1265,14 +959,12 @@ def group_qrect(widgets, params):
     return rect_of([widget_box(wd) for wd in widgets if wd["param"] in params])
 
 
-FACE_COLS = [["Speed", "Blend", "Hold M/L", "Hold"], ["Time", "Hold Mode", "Direction"], ["Pitch", "Rand", "On M/L", "On"],
-             ["Level", "Splice", "Sync", "Hold Style"]]
+FACE_COLS = P3.FACE_COLS
 MIDI_COLS = [["Expression", "Loop Decay", "Semitone", "Glide"], ["Ramp", "Drift"]]
 
 
 def pedal_qrects():
-    wg = face_widgets()
-    return [group_qrect(wg, col) for col in FACE_COLS]
+    return P3.column_rects(P3.deck_widgets())
 
 
 def midi_qrects():
@@ -1336,11 +1028,15 @@ def render_preview(bg, widgets, assets, qrect=None, demo=DEMO, demo_text=DEMO_TE
             fi = int(round(norm_of(p, demo) * 126))
             im.alpha_composite(frame(assets[wd["strip"]], fi, 127), (wd["cx"] - s // 2, wd["cy"] - s // 2))
             tracked(d, (wd["cx"], value_top(wd) + VAL_H / 2), demo_text.get(p, str(demo.get(p, ""))), vf, rgba(wd["vcol"]), track=0.5)
+        elif k == "face":
+            im.alpha_composite(frame(assets[wd["strip"]], int(round(norm_of(p, demo) * 126)), 127), (wd["x"], wd["y"]))
+        elif k == "dknob":
+            im.alpha_composite(frame(assets[wd["strip"]], int(round(norm_of(p, demo) * 126)), 127), (wd["x"] + wd["kx"], wd["y"] + wd["ky"]))
+            txt = CHOICES[p][demo.get(p, 0)] if p in CHOICES else demo_text.get(p, str(demo.get(p, "")))
+            tracked(d, (wd["x"] + wd["cw"] / 2.0, wd["y"] + P3.VAL_Y + P3.VAL_H / 2.0), txt, vf, rgba(P3.VALUE), track=0.3)
         elif k == "lever":
             n = wd["frames"]
-            fi = int(round(norm_of(p, demo) * (n - 1)))
-            w_, h_ = wd.get("w", wd.get("size", TOG)), wd.get("h", wd.get("size", TOG))
-            im.alpha_composite(frame(assets[wd["strip"]], fi, n), (wd["cx"] - w_ // 2, wd["cy"] - h_ // 2))
+            im.alpha_composite(frame(assets[wd["strip"]], int(round(norm_of(p, demo) * (n - 1))), n), (wd["x"], wd["y"]))
         elif k in ("legend", "pill"):
             if wd["n"] > 1:
                 on = int(round(norm_of(p, demo) * (wd["n"] - 1))) == wd["idx"]
@@ -1348,17 +1044,15 @@ def render_preview(bg, widgets, assets, qrect=None, demo=DEMO, demo_text=DEMO_TE
                 on = norm_of(p, demo) >= 0.5
             im.alpha_composite(assets[wd["img"] + ("_on.png" if on else "_off.png")], (wd["x"], wd["y"]))
         elif k == "stomp":
-            s = wd["size"]
             on = norm_of(p, demo) >= 0.5
             if wd.get("inv") and demo.get(wd["ml"], 1) == 0:
                 on = not on
-            im.alpha_composite(assets["stomp_on.png" if on else "stomp_off.png"], (wd["cx"] - s // 2, wd["cy"] - s // 2))
+            im.alpha_composite(assets[wd["on"] if on else wd["off"]], (wd["x"], wd["y"]))
         elif k == "led":
-            s = wd["size"]
             lit = int(demo.get(p, 0))
             if wd.get("inv") and demo.get(wd["ml"], 1) == 0:
                 lit = 1 - lit
-            im.alpha_composite(frame(assets[wd["strip"]], lit, wd["frames"]), (wd["cx"] - s // 2, wd["cy"] - s // 2))
+            im.alpha_composite(frame(assets[wd["strip"]], lit, 2), (wd["x"], wd["y"]))
     if qrect:
         for qr in (qrect if isinstance(qrect, list) else [qrect]):
             x, y, w, h = map(int, qr.split())
@@ -1400,32 +1094,33 @@ def main():
         assets[name] = im
         im.save(os.path.join(a.out, name), optimize=True)
 
-    save("knob_face.png", knob_strip(KNOB, KNOB_VIS))
+    # PEDAL: the 3D plate's live parts, the deck
+    for p in P3.FACE_KNOBS:
+        save("face_%s.png" % p.lower(), P3.face_pointer_strip(p))
+    for name in ("Hold Mode", "Direction", "Hold M/L", "On M/L"):
+        save("tog_%s.png" % P3.slug(name), P3.toggle_strip(name))
+    save("led_hold.png", P3.led_strip_img("Hold", P3.LED_COLOUR["Hold"]))
+    save("led_on.png", P3.led_strip_img("On", P3.LED_COLOUR["On"]))
+    save("led_on_inv.png", P3.led_strip_img("On", P3.LED_COLOUR["On"], inverted=True))
+    x, y, w, h = P3.fs_box("Hold")
+    save("stomp_clear.png", Image.new("RGBA", (w, h), (0, 0, 0, 0)))
+    save("knob_deck.png", P3.knob_strip(P3.KNOB, P3.KNOB_BASE, P3.KNOB_LIT))
+    for p in P3.SWITCHES:
+        save("deck_%s_on.png" % p.lower(), P3.switch_img(p, True))
+        save("deck_%s_off.png" % p.lower(), P3.switch_img(p, False))
+    # MIDI page
     save("knob_mid.png", knob_strip(MIDI_KNOB, MIDI_VIS))
-    save("tog3_v.png", toggle_vert_strip(TOG, [-1, 0, 1]))
-    save("tog2_v.png", toggle_vert_strip(TOG, [-1, 1]))
-    save("slide2.png", slide_strip(44, 26, [-1, 1]))
-    save("stomp_off.png", stomp(FS, FS_VIS))
-    save("stomp_on.png", stomp(FS, FS_VIS, pressed=True))
-    save("led_red.png", led_strip(34, [None, RED_LED]))
-    save("led_blue.png", led_strip(34, [None, BLUE_LED]))
-    save("led_blue_inv.png", led_strip(34, [BLUE_LED, None]))
-    for wd in face_widgets():
-        if wd["kind"] == "legend":
-            for on in (0, 1):
-                save(wd["img"] + ("_on.png" if on else "_off.png"), label_button(wd["text"], on, wd["w"], wd["h"], wd.get("size", 15)))
-    for wd in midi_widgets() + face_widgets():
+    for wd in midi_widgets():
         if wd["kind"] == "pill":
             save(wd["img"] + "_on.png", pill_button(wd["text"], True, wd["w"], wd["h"]))
             save(wd["img"] + "_off.png", pill_button(wd["text"], False, wd["w"], wd["h"]))
 
-    bg_pedal, bg_midi = draw_pedal_tab(), draw_midi_tab()
+    bg_pedal, bg_midi = P3.draw_page(), draw_midi_tab()
     # Value slots are printed into the backgrounds (an Image widget under the value label was not drawn on the MPC)
-    for bg, widgets in ((bg_pedal, face_widgets()), (bg_midi, midi_widgets())):
-        d = ImageDraw.Draw(bg, "RGBA")
-        for wd in widgets:
-            if wd["kind"] == "knob":
-                value_slot(d, wd["cx"], value_top(wd), wd["pw"])
+    d = ImageDraw.Draw(bg_midi, "RGBA")
+    for wd in midi_widgets():
+        if wd["kind"] == "knob":
+            value_slot(d, wd["cx"], value_top(wd), wd["pw"])
     for n, im in (("bg_pedal.png", bg_pedal), ("bg_midi.png", bg_midi)):
         im.convert("RGB").save(os.path.join(a.out, n), optimize=True)
 
@@ -1436,16 +1131,19 @@ def main():
         save(n, im)
 
     cell_defs = {}
-    for wd in face_widgets() + midi_widgets():
+    for wd in midi_widgets():
         if wd["kind"] == "knob":
             name = cell_name(wd)
             if name not in cell_defs:
                 cell_defs[name] = knob_cell_def(wd["strip"], wd["size"], wd["vis"], wd["vcol"], wd["pw"])
+    for wd in P3.face_widgets() + P3.deck_widgets():
         if wd["kind"] == "lever":
-            name = "lever_%s" % wd["strip"].split(".")[0]
-            cell_defs[name] = lever_def(wd["strip"], wd.get("w", wd.get("size", TOG)), wd.get("h", wd.get("size", TOG)), wd["frames"],
-                                        wd.get("drag", "Vertical"))
-    tui = build_tui({"face": face_widgets(), "midi": midi_widgets()}, cell_defs)
+            cell_defs["lever_" + wd["strip"].split(".")[0]] = lever_def(wd)
+        elif wd["kind"] == "face":
+            cell_defs["face_" + wd["strip"].split(".")[0]] = face_def(wd)
+        elif wd["kind"] == "dknob":
+            cell_defs[deck_cell_name(wd)] = deck_cell_def(wd)
+    tui = build_tui({"face": P3.face_widgets(), "midi": midi_widgets()}, cell_defs)
     with open(os.path.join(a.out, "TUI.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write(dump_json(tui) + "\n")
     with open(os.path.join(a.out, "Q-Links.json"), "w", encoding="utf-8", newline="\n") as f:
@@ -1453,10 +1151,11 @@ def main():
 
     if a.preview:
         os.makedirs(a.preview, exist_ok=True)
-        for name, bg, wg, qr in (("PEDAL", bg_pedal, face_widgets(), pedal_qrects()), ("MIDI", bg_midi, midi_widgets(), midi_qrects())):
+        pedal_all = P3.face_widgets() + P3.deck_widgets()
+        for name, bg, wg, qr in (("PEDAL", bg_pedal, pedal_all, pedal_qrects()), ("MIDI", bg_midi, midi_widgets(), midi_qrects())):
             render_preview(bg, wg, assets, qr).convert("RGB").save(os.path.join(a.preview, "Warpz - %s.png" % name))
         # The catalog screenshot's source: the PEDAL page without the Q-Link rectangles.
-        render_preview(bg_pedal, face_widgets(), assets, None).convert("RGB").save(os.path.join(a.preview, "Warpz - PEDAL (clean).png"))
+        render_preview(bg_pedal, pedal_all, assets, None).convert("RGB").save(os.path.join(a.preview, "Warpz - PEDAL (clean).png"))
         bent_board.page_with_widgets(bg_bent, bent_spec.SPEC, assets, bent_spec.DEMO).convert("RGB").save(
             os.path.join(a.preview, "Warpz - BENT.png"))
     total = sum(os.path.getsize(os.path.join(a.out, n)) for n in os.listdir(a.out))

@@ -9,21 +9,19 @@ Stereo in and out, mono-compatible.
 and External Plugin Support). It is an effect: it also runs on the **MPC Sample** as Knob FX (firmware 1.4.0 or later;
 MIDI Config > Dev Enhancements (Beta) > Custom Plug-In Support; install through the microSD card in SD Card Access mode).
 
-**Status:** 0.1.4 (2026-12-12): picking a preset now moves the on-screen knobs. Earlier, 0.1.3 (2026-12-10): skin only: the status LEDs glow when on and stay dark when off, so a footswitch's state reads at a glance (`tools/led_glow.py`). Built and tested offline 2026-12-10 (validator 0 errors / 0 warnings, host_sim PASS, Q-Links unchanged), released on GitHub 2026-12-10; tested on the MPC Key 61 (MPC OS 3.10.1.12) on 2026-12-10.
+**Status:** 0.2.0 (2026-12-14): new 3D pedal skin, skin only, built and checked offline (validator 0 errors / 0 warnings, host_sim PASS, Q-Links.json unchanged); not installed on an MPC and not released yet. Before it, 0.1.4 (2026-12-12): picking a preset now moves the on-screen knobs. Earlier, 0.1.3 (2026-12-10): skin only: the status LEDs glow when on and stay dark when off, so a footswitch's state reads at a glance (`tools/led_glow.py`). Built and tested offline 2026-12-10 (validator 0 errors / 0 warnings, host_sim PASS, Q-Links unchanged), released on GitHub 2026-12-10; tested on the MPC Key 61 (MPC OS 3.10.1.12) on 2026-12-10.
 
 **Earlier status:** 0.1.2 (skin only: new face, hardware and lettering) built and tested offline 2026-12-08; installed on the MPC Key 61 2026-12-08 (app restarted). Tests on the final build 2026-12-08: DSP tests, validator 0 errors / 0 warnings, native + arm32 + arm64, host_sim PASS (20 / 20).
 
 ## Look
 
-The PEDAL page is the real pedal's face, upright: charcoal powder coat covered in shards of fine hatching, each at its own angle and spacing, which we twist around a point between the two footswitches (our spin: the lines bend like tape round a capstan, with a small wound reel there). Thin yellow hatching runs along the top ridge behind six matte black knobs (flat skirt, knurled cap, long white bar). Chrome mini toggles for HOLD (OVR / REC / NXT) and DIR (FWD / ALT / REV), frosted LEDs, M - L switches, a wide white WARPZ wordmark, two round chrome footswitches and our Greasy.wtf logo in red. MIDI and the outboard box use the same materials, quieter. The M / L switches work: Momentary keys spring back when you let go (unverified on hardware).
-
-0.1.2: skin only; built and tested offline 2026-12-08.
+0.2.0: the pedal as a 3D object, after the real pedal's face: a charcoal powder-coat box covered in shards of fine hatching, which we twist around a wound reel between the two footswitches (our spin: the lines bend like tape round a capstan), with yellow hatching along the top ridge behind five matte black knobs (ten flutes, a fat white pointer bar). Chrome mini toggles for HOLD (OVR / REC / NXT) and DIR (FWD / ALT / REV), red and blue status LEDs, M - L switches, a wide white WARPZ wordmark, two chrome footswitches and our Greasy.wtf mark in red. A black control deck beside it holds the four Q-Link columns with their values (our outboard column included). The MIDI page and the BENT page are as before. The M / L switches work: Momentary keys spring back when you let go (unverified on hardware).
 
 ## Pages (MPC Key 61: Q-Links in vertical columns)
 
 | Page | What |
 |---|---|
-| PEDAL | The pedal's face, upright: three strips, each one Q-Link column (knobs, then toggle, then footswitch), and our outboard column D |
+| PEDAL | The 3D pedal on the left; on the right a control deck with the four Q-Link columns (three for the pedal's strips, and our outboard column D) |
 | MIDI | The pedal's MIDI-only functions (Expression, Loop Decay, Semitone, Glide, Drift), our Ramp, and the CC chart |
 | BENT | The circuit-bent tape board (GC-43, acid yellow, hourglass): six bends, a switch, BEND |
 
@@ -102,6 +100,7 @@ MIT. Copyright (c) 2026 GreasyCratez. The Barlow fonts are OFL (`tools/fonts/`).
 
 ## Changes
 
+* **0.2.0** (2026-12-14): new 3D pedal skin (a Blender-rendered box with live knobs, toggles, LEDs and footswitches, and a control deck for the Q-Link columns, the Greasy.wtf mark). Skin only: sound, parameters and Q-Links unchanged.
 * **0.1.4** (2026-12-12): picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.1.3** (2026-12-10): The status LED now glows when the pedal is on and stays dark when it is off, so the
   footswitch's state reads at a glance on the MPC screen. Skin only: sound, parameters and Q-Links unchanged.
