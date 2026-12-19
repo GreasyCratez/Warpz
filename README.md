@@ -1,5 +1,7 @@
 # Warpz
 
+![Warpz](docs/screenshots/warpz.png)
+
 A tape-style time warp for the MPC, by **GreasyCratez**. It listens to what you play all the time and can reverse it,
 slow it down, stop it like a turntable, stretch it, squeeze it, shift its pitch and scatter it, then loop it. Modelled on
 the Red Panda Tensor (current manual v1.2). Every control sits on the pedal's own MIDI CC values (`docs/CC-MAP.md`).
