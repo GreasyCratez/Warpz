@@ -83,7 +83,7 @@ own download page is the reference). Granular / WSOLA-style overlap-add: Verhels
 | Wordmark mid-face | Big spaced wordmark above the footswitches |
 | Footswitches centred in the strips | Two chrome footswitches with captions HOLD (right of the left key) and ON (left of the right key) |
 | No top edge | Power icon, up triangle, CTRL, down triangle; three jacks on the top edge |
-| Logo as small crate mark | Red script logo at the bottom: ours is "GreasyCratez" (Sedgwick Ave, OFL) with the crate mark |
+| Logo as small crate mark | Red script logo at the bottom: ours is the Greasy.wtf logo in red (tools/greasy_wtf.png) |
 
 Behaviour changes in 0.1.1: M / L touch keys work (above); the HOLD legend order follows the manual (OVR top, NXT bottom).
 Kept as readings: segment length (Splice), glide time, ramp time, loop-decay mapping, random-event rules, Expression direction.
@@ -97,9 +97,32 @@ Skin only (0.1.2). Real face (photo `briefs/Warpz-ref/photo_front.jpg`) against 
 - **Yellow band**: thin yellow hatching in the shards along the top ridge behind the knob row (finer than the 0.1.2 first draft, which read as chunky stripes).
 - **Knobs**: matte black flat skirt, smaller knurled cap, long white bar from the cap to the skirt edge. Ours: height-map lit, 30-flute knurl on the cap, bar 0.2R..0.9R; pointer exact over all 127 frames.
 - **Toggles**: chrome hex nut, dark glossy lever tip; tiny M / L toggles with a lever lying sideways. Footswitches: chrome nut, washer, domed button, all lit with a chrome environment.
-- **Lettering**: Barlow Semi Condensed for legends, Montserrat ExtraBold wide-tracked for the wordmark, dark edge round white print as on the real face. Red script signature: ours is "GreasyCratez" with a record-crate mark.
+- **Lettering**: Barlow Semi Condensed for legends, Montserrat ExtraBold wide-tracked for the wordmark, dark edge round white print as on the real face. Red script signature: ours is the Greasy.wtf logo in red.
 - **Outboard box** (ours): the far field of the same twisted sheet, much quieter; notes in the same lettering.
 
 Still differs: the real print is a laser-etched relief with real depth and grain (ours is an emboss approximation); the real wordmark letters are a custom slab, ours Montserrat; knob cap knurl is finer on the photo; the reel and crate mark are ours, deliberately.
 
 Review round (same day): columns moved to 64 / 210 / 356 and the Q-Link frames now enclose the real component cells (validator 0 warnings), so the wordmark is fitted (cap 48 px, squeezed to 160 px, never shortened) wholly between banks A and C; HOLD and ON sit in that field too. Footswitches are round chrome bezels with washer rings; knobs have a visible ticked skirt around a smaller cap; the yellow hatching is one sweep across the whole width of the top ridge.
+
+## Reskin 2026-12-14 (0.2.0): the real pedal, in 3D
+
+Asked for by the user (the 3D house style of Howlz 0.2.0 / Junkz 0.2.0, handbook `references/pedal-3d-process.md`). Skin
+art only: no DSP, parameter or Q-Link change (`skins/Q-Links.json` is byte-identical to 0.1.4, checked with `cmp`). The
+MIDI and BENT pages are untouched.
+
+Files: `tools/face_geom.py` (positions, measured off `briefs/Warpz-ref/photo_front.jpg`, never shipped),
+`tools/face_paint.py` (the flat print: charcoal powder coat, shards of hatching twisted about the reel, yellow ridge,
+white print, WARPZ wordmark, the Greasy.wtf mark in red), `tools/render_pedal.py` (Blender 5.1, own model; the plate
+`tools/chassis/pedal.png`, `anchors.json` and the toggle patches are checked in), `tools/pedal3d.py` (live parts and the
+control deck), `tools/make_skin.py`.
+
+- The box and hardware are modelled: five matte black ten-flute knobs, four chrome mini toggles (HOLD and DIR in three
+  positions, the two M / L in two, leaning sideways), two status LEDs (red HOLD, blue ON), two chrome footswitches.
+- Live on the pedal: the five knob pointers (film strips in the plate's own perspective), the four toggles (rendered
+  positions, dragged vertically or horizontally), both LEDs and both footswitches (clear touch keys; the M / L logic of
+  0.1.1 is unchanged, including the inverted momentary ON).
+- The control deck on the right keeps the four Q-Link columns in order: Speed, Blend, Hold M/L, Hold | Time, Hold Mode,
+  Direction | Pitch, Rand, On M/L, On | Level, Splice, Sync, Hold Style (ours). Values print in the deck's slots; Hold,
+  On and Sync show their state in the slot.
+- Our spin kept: the twisted-tape hatching and the reel between the footswitches.
+
