@@ -497,11 +497,23 @@ def fs_box(name):
 # ------------------------------------------------------------------------------------------------------------------
 # The control deck
 # ------------------------------------------------------------------------------------------------------------------
-PX, PY, PW, PH = 398, 8, 874, 612
-COL_X0, COL_PITCH = 416, 209              # Q-Link frames 199 wide, 10 apart
+MARGIN = 26                               # wood showing round the deck and the MIDI page's boxes
+GAP = 22                                  # wood between the pedal and the deck
+
+
+def _pedal_right():
+    """The pedal's right-most solid pixel on the screen (its side jack), read off the plate."""
+    a = np.asarray(Image.open(os.path.join(CHASSIS, "pedal.png")).convert("RGBA"))[..., 3]
+    return int(np.where((a > 200).any(axis=0))[0].max())
+
+
+# the deck: right of the pedal, on the desk
+PX, PY = _pedal_right() + GAP, MARGIN
+PW, PH = W - MARGIN - PX, HT - 2 * MARGIN
+COL_X0, COL_PITCH = PX + 18, (PW - 26) // 4      # Q-Link frames 10 apart
 CELL_W = 160
 QPAD = 6
-ROWS, CELL_H, KNOB = (96, 222, 348, 474), 116, 56
+ROWS, CELL_H, KNOB = tuple(MARGIN + 78 + 120 * i for i in range(4)), 112, 56
 NAME_Y, VAL_Y = 72, 86
 VAL_W, VAL_H = 132, 24
 STATE = {"Hold": ("HOLDING", "OFF"), "On": ("ENGAGED", "BYPASS"), "Sync": ("MPC TEMPO", "FREE")}
@@ -534,13 +546,27 @@ def deck_notes():
     return ["SPEED to the middle stops the tape.", "TIME squeezes only on a hold loop.", "M / L: Momentary springs back."]
 
 
+def desk():
+    """Behind everything: the butcher-block desk, lit like the pedal (tools/chassis/desk.png, render_pedal.py --desk)."""
+    im = Image.open(os.path.join(CHASSIS, "desk.png")).convert("RGBA")
+    if im.size != (W, HT):
+        raise ValueError("tools/chassis/desk.png must be %dx%d" % (W, HT))
+    return im
+
+
+def lay_panel(im, pan, x, y):
+    """Lay a panel on the desk: a tight contact shadow and a wider soft one, thrown right and down like the pedal's."""
+    a = pan.getchannel("A")
+    for dx, dy, blur, alpha in ((2, 3, 2.5, 150), (7, 10, 13, 115)):
+        sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        sh.paste((18, 10, 4, alpha), (x + dx, y + dy), a)
+        im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)))
+    im.alpha_composite(pan, (x, y))
+
+
 def draw_deck(im, title, titles, deck, names):
     """The black deck plate with its title, column titles, printed names and value slots (the live values are the MPC's)."""
-    panel = deck_panel(PW, PH)
-    sh = Image.new("RGBA", (W, HT), (0, 0, 0, 0))
-    sh.paste((0, 0, 0, 190), (PX - 5, PY + 7), panel.getchannel("A"))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9)))
-    im.alpha_composite(panel, (PX, PY))
+    lay_panel(im, deck_panel(PW, PH), PX, PY)
     sc = screw(14)
     for sx, sy in ((PX + 20, PY + 20), (PX + PW - 20, PY + 20), (PX + 20, PY + PH - 20), (PX + PW - 20, PY + PH - 20)):
         im.alpha_composite(sc, (sx - 7, sy - 7))
@@ -549,17 +575,17 @@ def draw_deck(im, title, titles, deck, names):
         if wd["kind"] == "dknob":
             im.alpha_composite(value_slot(VAL_W, VAL_H), (wd["x"] + (CELL_W - VAL_W) // 2, wd["y"] + VAL_Y))
         p.text((wd["x"] + CELL_W / 2, wd["y"] + NAME_Y), names[wd["param"]], 16, SILVER, track=1.6, path=FONT_ARCHIVO)
-    p.text((COL_X0 + 16, 44), title, 26, SILVER, track=2.0, anchor="lm", path=FONT_ARCHIVO)
-    p.line([(COL_X0 + 8, 64), (COL_X0 + 4 * COL_PITCH - 14, 64)], width=1.2, fill=SILVER_DIM)
+    p.text((COL_X0 + 16, PY + 34), title, 26, SILVER, track=2.0, anchor="lm", path=FONT_ARCHIVO)
+    p.line([(COL_X0 + 8, PY + 51), (COL_X0 + 4 * COL_PITCH - 14, PY + 51)], width=1.2, fill=SILVER_DIM)
     for c, t in enumerate(titles):
-        p.text((col_x(c) + CELL_W / 2, 80), t, 15, RED, track=1.8, path=FONT_SEMI)
+        p.text((col_x(c) + CELL_W / 2, PY + 63), t, 15, RED, track=1.8, path=FONT_SEMI)
     for i, t in enumerate(deck_notes()):
         p.text((col_x(1) + CELL_W / 2, ROWS[3] + 26 + i * 24), t, 15, SILVER_DIM, track=0.5, path=FONT_SEMI)
     im.alpha_composite(p.flat())
-    mw = 118
-    gc_mark.stamp(im, PX + PW - 28 - mw, 18, mw, SILVER)
+    mw = 74
+    gc_mark.stamp(im, PX + PW - 30 - mw, PY + 22, mw, SILVER)
     q = Print(W, HT)
-    q.text((PX + PW - 28 - mw - 16, 40), "Q-LINK COLUMNS", 15, SILVER_DIM, track=1.8, anchor="rm", path=FONT_SEMI)
+    q.text((PX + PW - 30 - mw - 16, PY + 34), "Q-LINK COLUMNS", 15, SILVER_DIM, track=1.8, anchor="rm", path=FONT_SEMI)
     im.alpha_composite(q.flat())
     return im
 
@@ -627,8 +653,10 @@ def column_rects(deck):
 
 
 def draw_page():
-    """The PEDAL background: the rendered plate, the deck on the right."""
+    """The PEDAL background: the desk, the rendered plate, then the deck (so the pedal's shadow never dims its print)."""
     plate = Image.open(os.path.join(CHASSIS, "pedal.png")).convert("RGBA")
     if plate.size != (W, HT):
         raise ValueError("tools/chassis/pedal.png must be %dx%d" % (W, HT))
-    return draw_deck(plate.copy(), "THE PEDAL", TITLES, deck_widgets(), NAMES)
+    im = desk()
+    im.alpha_composite(plate)
+    return draw_deck(im, "THE PEDAL", TITLES, deck_widgets(), NAMES)

@@ -22,6 +22,9 @@ Three tabs (function keys):
   BENT    the circuit-bent tape board (tools/bent_board.py, shared by the family; tools/bent_spec.py), two Q-Link
           columns: Capstan, Pinch, Azimuth, Bias | Sand, Leak, Rails, BEND. Not touched by the reskin.
 
+0.2.1: the PEDAL and MIDI pages lie on the butcher-block desk (tools/chassis/desk.png, tools/desk_wood.py) with wood
+showing round the deck and the boxes; the pedal is at 95 %. BENT is untouched.
+
 One layout table drives both the TUI.json and the preview renders, so the previews show exactly the geometry the MPC
 gets (text is approximate: the MPC draws values in Titillium Web). Deterministic: every random choice has a fixed seed.
 
@@ -90,7 +93,6 @@ VAL_TEXT = (244, 240, 222)    # live values (drawn by the MPC) in their engraved
 GREEN_LED = (80, 230, 110)
 RED_LED = (255, 80, 60)
 BLUE_LED = (60, 180, 255)
-BG_TOP, BG_BOT = (26, 26, 27), (10, 10, 11)
 W, HT = 1280, 628
 SS = 4                        # hardware supersampling
 AS = 3                        # artwork supersampling
@@ -559,16 +561,12 @@ def powder_box(w, h, radius, top, bot, seed, bevel=7.0):
 
 
 def box_to_page(im, x0, y0, rgb, alpha, sh, sp, radius):
-    """Light the box's edge, give it a drop shadow and put it on the page."""
-    h, w = alpha.shape
+    """Light the box's edge and lay it on the desk with the deck's two shadows."""
     rgb = np.clip(rgb * sh[..., None] + sp[..., None] * 0.6, 0, 255)
-    shd = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    ImageDraw.Draw(shd).rounded_rectangle([x0 + 4, y0 + 8, x0 + w + 4, y0 + h + 6], radius=radius, fill=(0, 0, 0, 170))
-    im.alpha_composite(shd.filter(ImageFilter.GaussianBlur(8)))
-    out = np.zeros((h, w, 4), np.uint8)
+    out = np.zeros(alpha.shape + (4,), np.uint8)
     out[..., :3] = rgb + 0.5
     out[..., 3] = np.clip(alpha * 255 + 0.5, 0, 255)
-    im.alpha_composite(Image.fromarray(out, "RGBA"), (x0, y0))
+    P3.lay_panel(im, Image.fromarray(out, "RGBA"), x0, y0)
 
 
 def ink_on(rgb, black, yellow, emb, texture_keep=0.10):
@@ -667,7 +665,7 @@ JACK_X = (FACE_X + 157, FACE_X + 244, FACE_X + 331)
 def quiet_classify(x0, w):
     """Our own boxes: the same shattered sheet from edge to edge (a margin left bare), with no solids and no yellow."""
     def f(cx, cy, verts, rnd):
-        if any(vx < x0 + 14 or vx > x0 + w - 14 or vy < FACE_Y + 14 or vy > FACE_Y + FACE_H - 14 for vx, vy in verts):
+        if any(vx < x0 + 14 or vx > x0 + w - 14 or vy < BOX_Y + 14 or vy > BOX_Y + BOX_H - 14 for vx, vy in verts):
             return None
         return None if rnd.random() < 0.10 else "hatch"
     return f
@@ -683,19 +681,10 @@ def rule(d, x0, x1, y):
     d.line([(x0, y + 2), (x1, y + 2)], fill=(255, 255, 255, 40), width=1)
 
 
-def page_bg():
-    im = Image.new("RGBA", (W, HT), BG_BOT + (255,))
-    x, y = grid(W, HT)
-    v = np.clip(1.0 - np.hypot(x / W, (y + HT * 0.2) / HT) * 1.1, 0.0, 1.0)
-    rgb = np.array(BG_BOT, F32)[None, None, :] + (np.array(BG_TOP, F32) - np.array(BG_BOT, F32))[None, None, :] * v[..., None]
-    out = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), np.full((HT, W), 255, np.uint8)])
-    im.alpha_composite(Image.fromarray(out, "RGBA"))
-    return im
-
-
 # --- MIDI ---------------------------------------------------------------------------------------------------------
-MIDI_BOX = (16, 484)            # the controls box: x, width
-CC_BOX = (516, 750)             # the chart box
+BOX_Y, BOX_H = P3.MARGIN, HT - 2 * P3.MARGIN      # the MIDI page's two boxes, on the desk
+MIDI_BOX = (P3.MARGIN, 482)     # the controls box: x, width
+CC_BOX = (530, W - P3.MARGIN - 530)   # the chart box
 MIDI_X = [MIDI_BOX[0] + 92, MIDI_BOX[0] + 330]
 MIDI_Y = [92, 230, 368, 506]
 CC_ROWS = [("4", "EXPRESSION"), ("20", "SPEED"), ("21", "TIME"), ("22", "PITCH (knob steps)"), ("23", "BLEND"), ("24", "RAND"),
@@ -705,16 +694,16 @@ CC_ROWS = [("4", "EXPRESSION"), ("20", "SPEED"), ("21", "TIME"), ("22", "PITCH (
 
 
 def draw_midi_tab():
-    im = page_bg()
+    im = P3.desk()
     x0, w0 = MIDI_BOX
     x1, w1 = CC_BOX
-    rgb, alpha, sh, sp = powder_box(w0, FACE_H, 26, BODY_TOP, BODY_BOT, 51)
-    black, yellow, emb = hatch_art(x0, FACE_Y, w0, FACE_H, 20261210, 2200.0, quiet_classify(x0, w0), gain=0.50)
-    box_to_page(im, x0, FACE_Y, ink_on(rgb, black, yellow, emb * 0.6), alpha, sh, sp, 26)
-    rgb, alpha, sh, sp = powder_box(w1, FACE_H, 26, OUT_TOP, OUT_BOT, 52)
-    black, yellow, emb = hatch_art(x1, FACE_Y, w1, FACE_H, 20261211, 2600.0, quiet_classify(x1, w1),
+    rgb, alpha, sh, sp = powder_box(w0, BOX_H, 26, BODY_TOP, BODY_BOT, 51)
+    black, yellow, emb = hatch_art(x0, BOX_Y, w0, BOX_H, 20261210, 2200.0, quiet_classify(x0, w0), gain=0.50)
+    box_to_page(im, x0, BOX_Y, ink_on(rgb, black, yellow, emb * 0.6), alpha, sh, sp, 26)
+    rgb, alpha, sh, sp = powder_box(w1, BOX_H, 26, OUT_TOP, OUT_BOT, 52)
+    black, yellow, emb = hatch_art(x1, BOX_Y, w1, BOX_H, 20261211, 2600.0, quiet_classify(x1, w1),
                                    gain=quiet_gain(x1, 0.40, 0.15, 260.0))
-    box_to_page(im, x1, FACE_Y, ink_on(rgb, black, yellow, emb * 0.5), alpha, sh, sp, 26)
+    box_to_page(im, x1, BOX_Y, ink_on(rgb, black, yellow, emb * 0.5), alpha, sh, sp, 26)
     d = ImageDraw.Draw(im, "RGBA")
     lab = font(FONT_SEMI, 16)
     tiny = font(FONT_SEMI, 15)
@@ -730,7 +719,7 @@ def draw_midi_tab():
     printed(d, (MIDI_X[1], MIDI_Y[2] - 10), "RAMP is ours:", tiny, YELLOW, track=0.6)
     printed(d, (MIDI_X[1], MIDI_Y[2] + 9), "how long ON takes", tiny, LAB, track=0.6)
     printed(d, (MIDI_X[1], MIDI_Y[2] + 28), "to wind the tape down.", tiny, LAB, track=0.6)
-    signature(im, x0 + 236, FACE_Y + FACE_H - 34, size=27)
+    signature(im, x0 + 236, BOX_Y + BOX_H - 34, size=27)
     d = ImageDraw.Draw(im, "RGBA")
     printed(d, (x1 + 30, ICON_Y), "WARPZ  CC MAP", font(FONT_SEMI, 20), YELLOW, track=3.0, anchor="lm")
     printed(d, (x1 + w1 - 30, ICON_Y), "VALUE = PLUGIN VALUE   •   SEE docs/CC-MAP.md", tiny, LAB_SOFT, track=1.0, anchor="rm")
@@ -915,7 +904,7 @@ def build_tui(widgets_by_tab, cell_defs):
              ("MIDI", 1, "bg_midi.png", widgets_by_tab["midi"], midi_qrects())]
     for name, fk, bg, widgets, rects in specs:
         tabs.append(obj(("version", 1), ("tabName", name), ("fnKeyIndex", fk), ("fnKeySubIndex", 0),
-                        ("componentDefinition", component_definition([], children_for(widgets), "ff1c1816", bg_image=bg)),
+                        ("componentDefinition", component_definition([], children_for(widgets), "ff5e4330", bg_image=bg)),
                         ("qlinkBoundsData", rects)))
     bdefs, bchildren, brects = bent_board.tui_page(bent_spec.SPEC, H)
     defs.extend(bdefs.items())
